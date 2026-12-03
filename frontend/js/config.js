@@ -2,7 +2,7 @@
 window.APP_CONFIG = {
   // Where the kiosk server is running. Change the host if the page is served
   // from a different machine than the server.
-  apiBaseUrl: "http://word-word-word.trycloudflsre.com",
+  apiBaseUrl: "https://thesaurus-palace-grass-chat.trycloudflare.com",
 
   // How often to refresh (milliseconds).
   statusPollMs: 60000,
