@@ -138,7 +138,7 @@ public class Main {
 
         // Bind to 0.0.0.0 (all network interfaces), NOT just localhost.
         // Otherwise the Arduino on the WiFi network can't reach the server.
-        app.start("0.0.0.0", 7000);
-        System.out.println("Kiosk server running on port 7000");
+        app.start("0.0.0.0", 7070);
+        System.out.println("Kiosk server running on port 7070");
     }
 }
