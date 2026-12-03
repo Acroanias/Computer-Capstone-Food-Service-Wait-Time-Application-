@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Rollins College Campus Dining Wait Times</title>
+  <meta
+    name="description"
+    content="Live crowd levels, weekly patterns, and hours for Rollins College campus dining locations."
+  />
+
+  <link rel="icon" href="assets/favicon.png" type="image/png" />
+  <link rel="apple-touch-icon" href="assets/apple-touch-icon.png" />
+
+  <!-- Lora (serif accent, as on rollins.edu). Metropolis is loaded via
+       @font-face in css/variables.css. -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Lora:ital,wght@0,400;1,400;1,500&display=swap"
+    rel="stylesheet"
+  />
+
+  <link rel="stylesheet" href="css/variables.css" />
+  <link rel="stylesheet" href="css/layout.css" />
+  <link rel="stylesheet" href="css/components.css" />
+</head>
+<body>
+  <div id="connection-banner" class="connection-banner" role="status" hidden></div>
+
+  <!-- Hero: logo + title -->
+  <header class="hero">
+    <div class="container hero__inner">
+      <div class="brand">
+        <div id="brand-logo" class="brand__logo" aria-hidden="true"></div>
+        <div class="brand__text">
+          <span class="brand__eyebrow">Rollins College</span>
+          <h1 class="brand__title">Campus Dining <em>Wait Times</em></h1>
+          <p class="brand__subtitle">
+            How busy each dining spot is right now, when it tends to fill up,
+            and the best time to go.
+          </p>
+        </div>
+      </div>
+      <div class="hero__meta">
+        <span class="live-indicator" aria-hidden="true"></span>
+        <span id="last-updated-label" aria-live="polite">Waiting for first update…</span>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <!-- Four large location cards, two per row -->
+    <section class="venues" aria-labelledby="venues-heading">
+      <div class="container">
+        <h2 id="venues-heading" class="visually-hidden">Dining locations</h2>
+        <div id="location-cards" class="venue-grid"></div>
+      </div>
+    </section>
+
+    <!-- Today at the live location -->
+    <section class="section" aria-labelledby="today-heading">
+      <div class="container">
+        <div class="section__header">
+          <span class="section__eyebrow">Today</span>
+          <h2 id="today-heading">Right now at <span data-live-name>the dining hall</span></h2>
+          <p>How packed it's been recently, plus what the next few hours usually look like.</p>
+        </div>
+        <div class="today-grid">
+          <div class="panel">
+            <div class="panel__head">
+              <h3>Recent crowd size</h3>
+              <span class="panel__hint">people in line, last 20 readings</span>
+            </div>
+            <div class="chart-wrap chart-wrap--trend">
+              <canvas id="wait-chart" role="img" aria-label="Line chart of how many people have been in line over recent readings"></canvas>
+              <div id="chart-message" class="chart-message" hidden></div>
+            </div>
+          </div>
+          <div class="panel">
+            <div class="panel__head">
+              <h3>Next few hours</h3>
+              <span class="panel__hint">typical for this day</span>
+            </div>
+            <div id="projection-list" class="projection-list"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Weekly analytics -->
+    <section class="section" aria-labelledby="weekly-heading">
+      <div class="container">
+        <div class="section__header">
+          <span class="section__eyebrow">Weekly patterns</span>
+          <h2 id="weekly-heading">When to go to <span data-live-name>the dining hall</span></h2>
+          <p>Built from the kiosk's history: how packed it typically is for every day and hour it has seen.</p>
+        </div>
+
+        <div id="insight-grid" class="insight-grid"></div>
+
+        <div class="weekly-grid">
+          <div class="panel">
+            <div class="panel__head">
+              <h3>How packed, by day and hour</h3>
+              <span class="panel__hint">darker is more crowded</span>
+            </div>
+            <div id="heatmap" class="heatmap"></div>
+            <div id="heatmap-tip" class="heatmap-tip" role="tooltip" hidden></div>
+          </div>
+          <div class="panel">
+            <div class="panel__head">
+              <h3>Average crowd by day</h3>
+              <span class="panel__hint">people in line</span>
+            </div>
+            <div class="chart-wrap chart-wrap--bars">
+              <canvas id="day-chart" role="img" aria-label="Bar chart of average crowd size by day of week"></canvas>
+              <div id="day-chart-message" class="chart-message" hidden></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container site-footer__inner">
+      <div class="site-footer__text">
+        <span>Rollins College &middot; Computer Science Capstone</span>
+        <span>Crowd levels are estimated from kiosk sensor history and may differ from real conditions.</span>
+      </div>
+      <div class="demo-toggle">
+        <button
+          type="button"
+          id="demo-data-toggle"
+          class="demo-toggle__switch"
+          role="switch"
+          aria-checked="false"
+          aria-label="Load sample history for testing"
+        >
+          <span class="demo-toggle__knob"></span>
+        </button>
+        <span class="demo-toggle__text">
+          <span id="demo-data-label" class="demo-toggle__label">Demo data: off</span>
+          <small id="demo-data-hint" class="demo-toggle__hint">
+            Preview the page with made-up sample data. Nothing is sent to the server.
+          </small>
+        </span>
+      </div>
+    </div>
+  </footer>
+
+  <script src="js/config.js"></script>
+  <script src="js/api.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+  <script src="js/chart.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
