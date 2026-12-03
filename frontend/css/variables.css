@@ -1,0 +1,118 @@
+/* Metropolis: the geometric sans rollins.edu is set in. Served from the
+   open-source @fontsource package on jsDelivr. Weights 200-600 only; the
+   whole page leans on the lighter end. */
+@font-face {
+  font-family: "Metropolis";
+  font-style: normal;
+  font-weight: 200;
+  font-display: swap;
+  src: url("https://cdn.jsdelivr.net/npm/@fontsource/metropolis@5.2.5/files/metropolis-latin-200-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Metropolis";
+  font-style: normal;
+  font-weight: 300;
+  font-display: swap;
+  src: url("https://cdn.jsdelivr.net/npm/@fontsource/metropolis@5.2.5/files/metropolis-latin-300-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Metropolis";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("https://cdn.jsdelivr.net/npm/@fontsource/metropolis@5.2.5/files/metropolis-latin-400-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Metropolis";
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("https://cdn.jsdelivr.net/npm/@fontsource/metropolis@5.2.5/files/metropolis-latin-500-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Metropolis";
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url("https://cdn.jsdelivr.net/npm/@fontsource/metropolis@5.2.5/files/metropolis-latin-600-normal.woff2") format("woff2");
+}
+
+:root {
+  /* Rollins brand */
+  --color-blue: #27409b;
+  --color-blue-deep: #16255e;
+  --color-blue-soft: #5c7fd6;
+  --color-gold: #fab20b;
+  --color-gold-deep: #e0960a;
+
+  /* Neutrals */
+  --color-ink: #1a1d29;
+  --color-muted: #5b6072;
+  --color-faint: #666c82;
+  --color-bg: #f5f6fa;
+  --color-surface: #ffffff;
+  --color-divider: #e7ebf5;
+  --color-track: #eceff7;
+
+  /* Status words. Every pairing is WCAG AA (4.5:1 or better). */
+  --status-quiet-bg: #e3ebfb;
+  --status-quiet-text: #1b2f73;
+  --status-quiet-line: #5c7fd6;
+
+  --status-moderate-bg: #27409b;
+  --status-moderate-text: #ffffff;
+  --status-moderate-line: #27409b;
+
+  --status-busy-bg: #fab20b;
+  --status-busy-text: #16255e;
+  --status-busy-line: #e0960a;
+
+  --status-very-busy-bg: #a34a06;
+  --status-very-busy-text: #ffffff;
+  --status-very-busy-line: #a34a06;
+
+  --status-unknown-bg: #e7e8ed;
+  --status-unknown-text: #585c68;
+  --status-unknown-line: #9397a6;
+
+  /* Sequential ramp for the weekly heatmap (one hue, light to dark) */
+  --ramp-0: #f4f6fb;
+  --ramp-1: #e3ebfb;
+  --ramp-2: #b9cbf2;
+  --ramp-3: #7f9be0;
+  --ramp-4: #4663b8;
+  --ramp-5: #27409b;
+
+  /* Type: Metropolis for everything, Lora italic for a few serif accents */
+  --font-sans: "Metropolis", "Gotham", "Montserrat", "Helvetica Neue", Arial, sans-serif;
+  --font-serif: "Lora", Georgia, "Times New Roman", serif;
+
+  /* 8px spacing scale */
+  --space-1: 8px;
+  --space-2: 16px;
+  --space-3: 24px;
+  --space-4: 32px;
+  --space-5: 40px;
+  --space-6: 48px;
+  --space-7: 64px;
+  --space-8: 80px;
+  --space-9: 96px;
+
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 18px;
+  --radius-xl: 24px;
+  --radius-pill: 999px;
+
+  --shadow-card: 0 30px 60px -36px rgba(22, 37, 94, 0.45),
+    0 2px 12px rgba(22, 37, 94, 0.06);
+  --shadow-card-hover: 0 36px 70px -34px rgba(22, 37, 94, 0.55),
+    0 4px 16px rgba(22, 37, 94, 0.08);
+  --shadow-tile: 0 12px 28px -18px rgba(22, 37, 94, 0.25);
+
+  --container-max: 1200px;
+
+  --motion-fast: 150ms ease;
+  --motion-base: 250ms ease;
+  --motion-slow: 400ms cubic-bezier(0.2, 0.7, 0.2, 1);
+}
