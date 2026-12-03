@@ -2,7 +2,7 @@
   Kiosk queue sensor: Arduino Uno R4 WiFi
 
   Reads a PIR sensor and POSTs events to the Java server over WiFi.
-  Server route: POST http://<SERVER_IP>:7000/api/event   body: {"type":"enter"}
+  Server route: POST http://<SERVER_IP>:7070/api/event   body: {"type":"enter"}
 
   Serial Monitor test keys (115200 baud), no sensor needed:
     e = send "enter"    x = send "exit"    s = send "served"
@@ -14,7 +14,7 @@
 const char WIFI_SSID[]  = "WIFI NAME";
 const char WIFI_PASS[]  = "WIFI PASSWORD";
 const char SERVER_IP[]  = "192.xx.xx.x";   // your laptop's local IP
-const int  SERVER_PORT  = 7000;             // must match Main.java
+const int  SERVER_PORT  = 7070;             // must match Main.java
 // ----------------------------------
 
 // Pins

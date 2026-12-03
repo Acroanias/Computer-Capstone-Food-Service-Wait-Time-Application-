@@ -2,7 +2,7 @@
 window.APP_CONFIG = {
   // Where the kiosk server is running. Change the host if the page is served
   // from a different machine than the server.
-  apiBaseUrl: "http://localhost:7000",
+  apiBaseUrl: "http://localhost:7070",
 
   // How often to refresh (milliseconds).
   statusPollMs: 60000,
