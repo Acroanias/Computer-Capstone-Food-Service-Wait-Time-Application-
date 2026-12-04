@@ -2,7 +2,7 @@
 window.APP_CONFIG = {
   // Where the kiosk server is running. Change the host if the page is served
   // from a different machine than the server.
-  apiBaseUrl: "http://localhost:7000",
+  apiBaseUrl: "http://localhost:7070",
 
   // How often to refresh (milliseconds).
   statusPollMs: 60000,
@@ -14,14 +14,22 @@ window.APP_CONFIG = {
   // show a text-only "R" instead.
   logoSrc: "assets/rollins-logo.png",
 
-  // The server reports three capacity levels: light, moderate, heavy. The page
-  // shows four words: Quiet, Moderate, Busy, Very Busy. "Very Busy" is shown
-  // when the server says "heavy" AND this many people (or more) are in line.
-  veryBusyQueueMin: 16,
+  // The sensor counts people entering and leaving, so the server's count is
+  // how many people are INSIDE right now (there is no line). The page turns
+  // that into "% full" using each location's `capacity` (seats), and picks
+  // the status word from these fractions of capacity:
+  //   below moderate -> Quiet, moderate..busy -> Moderate,
+  //   busy..veryBusy -> Busy, veryBusy and up -> Very Busy.
+  // The server's own light/moderate/heavy level is ignored.
+  occupancyThresholds: { moderate: 0.35, busy: 0.6, veryBusy: 0.85 },
 
   // Dining locations, in display order. The FIRST location with `live: true`
   // is the one the kiosk sensor reports on; everything else shows hours only
-  // until it gets a sensor.
+  // until it gets a sensor (the footer "Demo data" switch previews all four).
+  //
+  // capacity: number of seats, used for "% full". Only The Marketplace's
+  // (495) is confirmed; the three cafés' numbers are estimates — replace
+  // them with real seat counts when known.
   //
   // hours: a list of windows. days uses 0 = Sunday ... 6 = Saturday. A day
   // can appear in more than one window (e.g. Breakfast/Lunch/Dinner) — each
@@ -45,8 +53,8 @@ window.APP_CONFIG = {
       building: "Skillman Dining Hall",
       description:
         "The main dining hall, known as the CC: all-you-can-eat stations for pizza and pasta, international cuisine, vegan fare, and allergen-friendly options, with views of Lake Virginia.",
-      features: ["Meal swipes", "All-you-can-eat", "Lake views"],
       live: true,
+      capacity: 495,
       hours: [
         { days: [1, 2, 3, 4], open: "07:15", close: "10:00", label: "Breakfast" },
         { days: [1, 2, 3, 4], open: "11:30", close: "14:00", label: "Lunch" },
@@ -80,8 +88,8 @@ window.APP_CONFIG = {
       building: "Olin Library, 1st floor",
       description:
         "A cafe and eatery that makes it easy to grab a quick bite or drink between classes: custom coffee, boba tea, lemonade, and smoothies, plus grab-and-go sandwiches and bakery items.",
-      features: ["Coffee & boba", "Grab-and-go"],
       live: false,
+      capacity: 40,
       hours: [
         { days: [1, 2, 3, 4], open: "09:00", close: "20:00" },
         { days: [5], open: "09:00", close: "17:00" }
@@ -99,8 +107,8 @@ window.APP_CONFIG = {
       building: "Bush Science Center atrium",
       description:
         "A full espresso bar serving coffee, tea, smoothies, and other drinks, with to-go sandwiches and salads for between classes.",
-      features: ["Espresso bar", "Grab-and-go"],
       live: false,
+      capacity: 30,
       hours: [
         { days: [1, 2, 3, 4], open: "07:30", close: "18:00" },
         { days: [5], open: "07:30", close: "14:00" }
@@ -118,8 +126,8 @@ window.APP_CONFIG = {
       building: "East End Neighborhood",
       description:
         "Student-favorite café with Mexican-inspired fare: made-to-order tacos, burritos, bowls, quesadillas, and nachos, plus empanadas and quesitos.",
-      features: ["Tar Bucs", "Made to order", "Tacos & bowls"],
       live: false,
+      capacity: 50,
       hours: [{ days: [1, 2, 3, 4, 5], open: "07:30", close: "21:00" }],
       specialHours: {
         startDate: "2026-11-23",

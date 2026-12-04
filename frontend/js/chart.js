@@ -1,6 +1,6 @@
 // Small wrapper so app.js never has to touch the Chart.js API directly.
-// Two charts live here: the recent crowd-size trend (line) and average
-// crowd by day (bars) — both about how packed it is, not estimated minutes.
+// Two charts live here: recent occupancy (line) and average occupancy by
+// day (bars), both as percent of seats filled.
 const WaitChart = (() => {
   const instances = {};
   const FONT = { family: "'Metropolis', 'Montserrat', sans-serif", size: 11 };
@@ -50,10 +50,21 @@ const WaitChart = (() => {
     };
   }
 
-  // points: [{ label: "2:15 PM", count: 5 }, ...] — count is people in line.
+  function percentTick(value) {
+    return value + "%";
+  }
+
+  // Same rounding as the rest of the page: nearest 5, shown with "~".
+  function approx(value) {
+    if (value <= 0) return "0%";
+    const r = Math.round(value / 5) * 5;
+    return r === 0 ? "under 5%" : "~" + Math.min(100, r) + "%";
+  }
+
+  // points: [{ label: "2:15 PM", percent: 42 }, ...] — percent of seats filled.
   function renderTrend(canvas, points, lineColorHex) {
     const labels = points.map((p) => p.label);
-    const data = points.map((p) => p.count);
+    const data = points.map((p) => p.percent);
     const fillColor = buildGradientFill(lineColorHex);
     const key = canvas.id;
 
@@ -75,7 +86,7 @@ const WaitChart = (() => {
         labels,
         datasets: [
           {
-            label: "People in line",
+            label: "Percent full",
             data,
             fill: true,
             tension: 0.4,
@@ -99,8 +110,7 @@ const WaitChart = (() => {
           legend: { display: false },
           tooltip: Object.assign(tooltipBase(), {
             callbacks: {
-              label: (ctx) =>
-                Math.round(ctx.parsed.y) + (ctx.parsed.y === 1 ? " person in line" : " people in line")
+              label: (ctx) => approx(ctx.parsed.y) + " full"
             }
           })
         },
@@ -112,9 +122,10 @@ const WaitChart = (() => {
           },
           y: {
             beginAtZero: true,
+            suggestedMax: 100,
             border: { display: false },
             grid: { color: GRID_COLOR },
-            ticks: { maxTicksLimit: 4, color: TICK_COLOR, font: FONT }
+            ticks: { maxTicksLimit: 5, color: TICK_COLOR, font: FONT, callback: percentTick }
           }
         }
       }
@@ -141,7 +152,7 @@ const WaitChart = (() => {
         labels,
         datasets: [
           {
-            label: "Average crowd (people in line)",
+            label: "Average percent full",
             data: values,
             backgroundColor: colors,
             maxBarThickness: 24,
@@ -159,7 +170,7 @@ const WaitChart = (() => {
           tooltip: Object.assign(tooltipBase(), {
             callbacks: {
               label: (ctx) =>
-                ctx.parsed.y === null ? "No data" : ctx.parsed.y.toFixed(1) + " people on average"
+                ctx.parsed.y === null ? "No data" : approx(ctx.parsed.y) + " full on average"
             }
           })
         },
@@ -171,9 +182,10 @@ const WaitChart = (() => {
           },
           y: {
             beginAtZero: true,
+            suggestedMax: 100,
             border: { display: false },
             grid: { color: GRID_COLOR },
-            ticks: { maxTicksLimit: 4, color: TICK_COLOR, font: FONT }
+            ticks: { maxTicksLimit: 5, color: TICK_COLOR, font: FONT, callback: percentTick }
           }
         }
       }

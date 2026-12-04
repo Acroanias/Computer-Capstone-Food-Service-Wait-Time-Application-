@@ -6,7 +6,7 @@
   <title>Rollins College Campus Dining Wait Times</title>
   <meta
     name="description"
-    content="Live crowd levels, weekly patterns, and hours for Rollins College campus dining locations."
+    content="Live occupancy, weekly patterns, and hours for Rollins College campus dining locations."
   />
 
   <link rel="icon" href="assets/favicon.png" type="image/png" />
@@ -65,16 +65,16 @@
         <div class="section__header">
           <span class="section__eyebrow">Today</span>
           <h2 id="today-heading">Right now at <span data-live-name>the dining hall</span></h2>
-          <p>How packed it's been recently, plus what the next few hours usually look like.</p>
+          <p>How full it's been recently, plus what the next few hours usually look like.</p>
         </div>
         <div class="today-grid">
           <div class="panel">
             <div class="panel__head">
-              <h3>Recent crowd size</h3>
-              <span class="panel__hint">people in line, last 20 readings</span>
+              <h3>Recent occupancy</h3>
+              <span class="panel__hint">% of seats filled, last 20 readings</span>
             </div>
             <div class="chart-wrap chart-wrap--trend">
-              <canvas id="wait-chart" role="img" aria-label="Line chart of how many people have been in line over recent readings"></canvas>
+              <canvas id="wait-chart" role="img" aria-label="Line chart of how full it has been, as a percent of seats, over recent readings"></canvas>
               <div id="chart-message" class="chart-message" hidden></div>
             </div>
           </div>
@@ -95,7 +95,7 @@
         <div class="section__header">
           <span class="section__eyebrow">Weekly patterns</span>
           <h2 id="weekly-heading">When to go to <span data-live-name>the dining hall</span></h2>
-          <p>Built from the kiosk's history: how packed it typically is for every day and hour it has seen.</p>
+          <p>Built from the kiosk's history: how full it typically is for every day and hour it has seen.</p>
         </div>
 
         <div id="insight-grid" class="insight-grid"></div>
@@ -103,19 +103,19 @@
         <div class="weekly-grid">
           <div class="panel">
             <div class="panel__head">
-              <h3>How packed, by day and hour</h3>
-              <span class="panel__hint">darker is more crowded</span>
+              <h3>How busy, by day and hour</h3>
+              <span class="panel__hint">darker is busier</span>
             </div>
             <div id="heatmap" class="heatmap"></div>
             <div id="heatmap-tip" class="heatmap-tip" role="tooltip" hidden></div>
           </div>
           <div class="panel">
             <div class="panel__head">
-              <h3>Average crowd by day</h3>
-              <span class="panel__hint">people in line</span>
+              <h3>Average occupancy by day</h3>
+              <span class="panel__hint">% of seats filled</span>
             </div>
             <div class="chart-wrap chart-wrap--bars">
-              <canvas id="day-chart" role="img" aria-label="Bar chart of average crowd size by day of week"></canvas>
+              <canvas id="day-chart" role="img" aria-label="Bar chart of average percent full by day of week"></canvas>
               <div id="day-chart-message" class="chart-message" hidden></div>
             </div>
           </div>
@@ -128,7 +128,7 @@
     <div class="container site-footer__inner">
       <div class="site-footer__text">
         <span>Rollins College &middot; Computer Science Capstone</span>
-        <span>Crowd levels are estimated from kiosk sensor history and may differ from real conditions.</span>
+        <span>Occupancy is estimated from kiosk entry and exit counts and may differ from real conditions.</span>
       </div>
       <div class="demo-toggle">
         <button

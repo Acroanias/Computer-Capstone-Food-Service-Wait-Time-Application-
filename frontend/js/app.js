@@ -2,30 +2,30 @@
   const CFG = window.APP_CONFIG;
 
   // The four words shown on the page, keyed by an internal status key.
-  // The server reports light / moderate / heavy; statusKeyFor() maps those
-  // (plus queue length) onto these.
+  // statusKeyFor() picks one from how full the location is (people inside
+  // vs. seats), never from the server's own light/moderate/heavy level.
   const STATUS = {
     quiet: {
       label: "Quiet",
-      hint: "Walk right in. Plenty of room.",
+      hint: "Walk right in. Plenty of open seats.",
       fill: 1,
       line: "#5C7FD6"
     },
     moderate: {
       label: "Moderate",
-      hint: "Filling up, but there's room.",
+      hint: "Filling up, but there's still plenty of room.",
       fill: 2,
       line: "#27409B"
     },
     busy: {
       label: "Busy",
-      hint: "Crowded. Expect a line.",
+      hint: "Busy. Seats are filling up fast.",
       fill: 3,
       line: "#E0960A"
     },
     "very-busy": {
       label: "Very Busy",
-      hint: "Very crowded. Consider another spot or a later time.",
+      hint: "Very busy. Consider another spot or a later time.",
       fill: 4,
       line: "#A34A06"
     },
@@ -60,14 +60,11 @@
     hoursOpen: {},
     // "Demo data" footer toggle: an entirely made-up, client-side preview.
     // No network call — when on, every render function below reads from
-    // these fields instead of the real ones. Real polling keeps running
-    // underneath untouched, so turning demo mode off instantly shows
-    // whatever the real feed most recently reported.
+    // `demo` (keyed by location id: { status, snapshots, projection, peak })
+    // instead of the real feed. Real polling keeps running underneath
+    // untouched, so turning demo mode off instantly shows the real data.
     demoMode: false,
-    demoStatus: null,
-    demoSnapshots: null,
-    demoProjection: null,
-    demoPeak: null
+    demo: null
   };
 
   // ---------------------------------------------------------------
@@ -127,34 +124,51 @@
     return typeof v === "number" && !isNaN(v);
   }
 
-  // Server tier + queue length -> one of the five status keys.
-  function statusKeyFor(level, queueLength) {
-    if (level === "light") return "quiet";
-    if (level === "moderate") return "moderate";
-    if (level === "heavy") {
-      return isNum(queueLength) && queueLength >= CFG.veryBusyQueueMin
-        ? "very-busy"
-        : "busy";
-    }
-    return "unknown";
+  function capacityOf(location) {
+    return location && isNum(location.capacity) && location.capacity > 0 ? location.capacity : null;
+  }
+
+  // People inside -> whole-number percent of seats, or null if unknown.
+  // The server field is still called queueLength, but the kiosk counts
+  // entries minus exits, so it is the number of people inside.
+  function percentFull(count, location) {
+    const cap = capacityOf(location);
+    if (!isNum(count) || count < 0 || !cap) return null;
+    return Math.round((count / cap) * 100);
+  }
+
+  function statusKeyFor(count, location) {
+    const pct = percentFull(count, location);
+    if (pct === null) return "unknown";
+    const t = CFG.occupancyThresholds;
+    if (pct >= t.veryBusy * 100) return "very-busy";
+    if (pct >= t.busy * 100) return "busy";
+    if (pct >= t.moderate * 100) return "moderate";
+    return "quiet";
   }
 
   function statusInfo(key) {
     return STATUS[key] || STATUS.unknown;
   }
 
-  function queuePhrase(queueLength) {
-    if (!isNum(queueLength) || queueLength < 0) return null;
-    if (queueLength === 0) return "No one in line";
-    if (queueLength === 1) return "1 person in line";
-    return Math.round(queueLength) + " people in line";
+  // Percentages are shown rounded to the nearest 5 with a "~" — the sensor
+  // is an estimate, so "43%" would suggest more precision than it has.
+  function approxPercentText(pct) {
+    if (pct === null) return null;
+    if (pct <= 0) return "0%";
+    const r = Math.round(pct / 5) * 5;
+    if (r === 0) return "under 5%";
+    return "~" + Math.min(100, r) + "%";
   }
 
-  function aboutQueuePhrase(queueLength) {
-    if (!isNum(queueLength)) return "";
-    if (queueLength < 0.5) return "usually no line";
-    const rounded = Math.round(queueLength);
-    return "about " + rounded + (rounded === 1 ? " person" : " people") + " in line on average";
+  function occupancyPhrase(count, location) {
+    const text = approxPercentText(percentFull(count, location));
+    return text === null ? null : text + " full";
+  }
+
+  function aboutOccupancyPhrase(count, location) {
+    const text = approxPercentText(percentFull(count, location));
+    return text === null ? "" : text + " full on average";
   }
 
   function liveLocation() {
@@ -162,27 +176,53 @@
     return list.find((l) => l.live) || null;
   }
 
+  function demoFor(location) {
+    return state.demo && location ? state.demo[location.id] || null : null;
+  }
+
+  function effectiveField(field) {
+    if (!state.demoMode) return state[field];
+    const d = demoFor(liveLocation());
+    return d ? d[field] : null;
+  }
+
   function effectiveStatus() {
-    return state.demoMode ? state.demoStatus : state.status;
+    return effectiveField("status");
   }
 
   function effectiveSnapshots() {
-    return state.demoMode ? state.demoSnapshots : state.snapshots;
+    return effectiveField("snapshots");
   }
 
   function effectiveProjection() {
-    return state.demoMode ? state.demoProjection : state.projection;
+    return effectiveField("projection");
   }
 
   function effectivePeak() {
-    return state.demoMode ? state.demoPeak : state.peak;
+    return effectiveField("peak");
   }
 
   // ---------------------------------------------------------------
   // Made-up demo data. Shapes match the server's real responses, but every
   // number here is invented client-side — nothing here ever touches the
-  // network.
+  // network. The model follows each location's own hours: zero people
+  // whenever it is closed, emptying out in the last hour before closing,
+  // peaks around 12:00 (lunch) and 15:00, and Wednesday the busiest day.
   // ---------------------------------------------------------------
+
+  const DEMO_DAY_FACTOR = [0.68, 0.88, 0.93, 1.04, 0.92, 0.82, 0.7]; // Sun..Sat
+
+  // Each venue's own daily rhythm (fractions of capacity), so they don't
+  // all rise and fall together: the dining hall is all about meals, the
+  // Grind is an afternoon coffee stop, Bush Café is a morning/lunch spot
+  // for science classes, Tarpotle does lunch and a dinner rush.
+  const DEMO_PROFILES = {
+    default: { base: 0.35, breakfast: 0.15, lunch: 0.45, afternoon: 0.35, dinner: 0.3 },
+    marketplace: { base: 0.38, breakfast: 0.15, lunch: 0.52, afternoon: 0.3, dinner: 0.4 },
+    "grind-cafe": { base: 0.28, breakfast: 0.1, lunch: 0.3, afternoon: 0.45, dinner: 0.15 },
+    "bush-cafe": { base: 0.25, breakfast: 0.35, lunch: 0.45, afternoon: 0.15, dinner: 0 },
+    tarpotle: { base: 0.3, breakfast: 0.05, lunch: 0.5, afternoon: 0.25, dinner: 0.45 }
+  };
 
   function fakeHourLabel(hour) {
     if (hour === 0) return "12 AM";
@@ -191,94 +231,180 @@
     return hour - 12 + " PM";
   }
 
-  function fakeLevel(queueLength) {
-    return queueLength <= 3 ? "light" : queueLength <= 8 ? "moderate" : "heavy";
+  function gauss(x, mu, sigma) {
+    return Math.exp(-Math.pow(x - mu, 2) / (2 * sigma * sigma));
   }
 
-  function buildFakeStatus() {
-    const queueLength = 9; // a representative "moderate/busy" preview value
-    const avgServiceSeconds = 38;
-    const waitSeconds = queueLength * avgServiceSeconds;
-    return {
-      queueLength,
-      waitSeconds,
-      waitMinutes: Math.round((waitSeconds / 60) * 10) / 10,
-      avgServiceSeconds,
-      capacityLevel: fakeLevel(queueLength)
-    };
+  // Deterministic 0..1 noise so the preview looks natural but stays stable.
+  function demoNoise(seed) {
+    const x = Math.sin(seed * 12.9898) * 43758.5453;
+    return x - Math.floor(x);
   }
 
-  function buildFakeSnapshots() {
-    const now = new Date();
+  function hashString(s) {
+    let h = 0;
+    for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) % 100003;
+    return h;
+  }
+
+  // Minutes until the current opening window ends, or null if closed.
+  function minutesUntilClose(hoursArr, date) {
+    const day = date.getDay();
+    const nowMin = date.getHours() * 60 + date.getMinutes();
+    for (const w of windowsForDay(hoursArr, (day + 6) % 7)) {
+      if (w.closeAt > MINUTES_PER_DAY && nowMin < w.closeAt - MINUTES_PER_DAY) {
+        return w.closeAt - MINUTES_PER_DAY - nowMin;
+      }
+    }
+    for (const w of windowsForDay(hoursArr, day)) {
+      if (nowMin >= w.openAt && nowMin < w.closeAt) return w.closeAt - nowMin;
+    }
+    return null;
+  }
+
+  // Minutes since the current opening window started, or null if closed.
+  function minutesSinceOpen(hoursArr, date) {
+    const day = date.getDay();
+    const nowMin = date.getHours() * 60 + date.getMinutes();
+    for (const w of windowsForDay(hoursArr, (day + 6) % 7)) {
+      if (w.closeAt > MINUTES_PER_DAY && nowMin < w.closeAt - MINUTES_PER_DAY) {
+        return nowMin + MINUTES_PER_DAY - w.openAt;
+      }
+    }
+    for (const w of windowsForDay(hoursArr, day)) {
+      if (nowMin >= w.openAt && nowMin < w.closeAt) return nowMin - w.openAt;
+    }
+    return null;
+  }
+
+  // Made-up number of people inside `location` at `date`. `hoursArr`
+  // defaults to whatever schedule (regular or special) applies that day.
+  function demoCount(location, date, hoursArr) {
+    const hours = hoursArr || activeHoursFor(location, date).hours;
+    const left = minutesUntilClose(hours, date);
+    const cap = capacityOf(location);
+    if (left === null || !cap) return 0;
+
+    const venueSeed = hashString(location.id);
+    const p = DEMO_PROFILES[location.id] || DEMO_PROFILES.default;
+    const h = date.getHours() + date.getMinutes() / 60;
+    let f =
+      p.base +
+      p.lunch * gauss(h, 12, 1.1) +
+      p.afternoon * gauss(h, 15, 0.9) +
+      p.breakfast * gauss(h, 8.3, 0.9) +
+      p.dinner * gauss(h, 18.3, 1.1);
+    f *= DEMO_DAY_FACTOR[date.getDay()];
+    if (left < 45) f *= Math.max(0.4, left / 45); // emptying out before close
+    const sinceOpen = minutesSinceOpen(hours, date);
+    if (sinceOpen !== null && sinceOpen < 20) f *= 0.6 + 0.4 * (sinceOpen / 20); // filling up after opening
+    const slotSeed = venueSeed + date.getDay() * 1440 + date.getHours() * 60 + date.getMinutes();
+    f *= 0.92 + 0.16 * demoNoise(slotSeed);
+    return Math.round(Math.min(0.97, Math.max(0, f)) * cap);
+  }
+
+  // Average over the OPEN quarter-hours of the hour starting at `start`.
+  // Closed quarters are skipped rather than counted as 0% — otherwise an
+  // hour the place opens halfway through looks half as full as it is.
+  function demoHourAverage(location, start, hoursArr) {
+    let sum = 0;
+    let open = 0;
+    for (let q = 0; q < 4; q++) {
+      const t = new Date(start.getTime() + q * 15 * 60000);
+      const hours = hoursArr || activeHoursFor(location, t).hours;
+      if (minutesUntilClose(hours, t) === null) continue;
+      open++;
+      sum += demoCount(location, t, hoursArr);
+    }
+    return { avg: open ? Math.round((sum / open) * 10) / 10 : 0, open: open > 0 };
+  }
+
+  function serverTimestamp(d) {
+    const pad = (n) => String(n).padStart(2, "0");
+    return dateKey(d) + " " + pad(d.getHours()) + ":" + pad(d.getMinutes()) + ":" + pad(d.getSeconds());
+  }
+
+  function buildDemoStatus(location, now) {
+    return { queueLength: demoCount(location, now) };
+  }
+
+  // The last 20 readings taken while the location was OPEN (a sensor in a
+  // closed room has nothing to report), walking back from now in 5-minute
+  // steps — so between meals the chart shows the end of the last service.
+  function buildDemoSnapshots(location, now) {
     const rows = [];
-    for (let i = 0; i < 20; i++) {
-      const queueLength = Math.max(0, Math.round(5 + Math.sin(i / 2) * 4));
-      const ts = new Date(now.getTime() - i * 6 * 60000);
+    const step = 5 * 60000;
+    const start = new Date(Math.floor(now.getTime() / step) * step);
+    for (let i = 0; rows.length < 20 && i < 7 * 24 * 12; i++) {
+      const ts = new Date(start.getTime() - i * step);
+      if (minutesUntilClose(activeHoursFor(location, ts).hours, ts) === null) continue;
       rows.push({
-        id: 100 - i,
-        queueLength,
-        avgServiceSeconds: 42,
-        waitSeconds: queueLength * 42,
-        capacityLevel: fakeLevel(queueLength),
+        id: 1000 - rows.length,
+        queueLength: demoCount(location, ts),
         dayOfWeek: ts.getDay(),
         hour: ts.getHours(),
-        timestamp: dateKey(ts) + " " + String(ts.getHours()).padStart(2, "0") + ":" + String(ts.getMinutes()).padStart(2, "0") + ":00"
+        timestamp: serverTimestamp(ts)
       });
     }
     return rows;
   }
 
-  function fakeQueueForHour(hour, dayFactor) {
-    let q = 1.5;
-    q += 7 * Math.exp(-Math.pow(hour - 12.3, 2) / 1.6); // lunch bump
-    q += 5 * Math.exp(-Math.pow(hour - 18, 2) / 1.8); // dinner bump
-    return Math.round(q * (dayFactor || 1) * 10) / 10;
-  }
-
-  function buildFakeProjection() {
-    const now = new Date();
+  function buildDemoProjection(location, now) {
     const hours = [];
     for (let i = 0; i < 6; i++) {
       const slot = new Date(now.getTime() + i * 3600000);
+      const start = new Date(slot.getFullYear(), slot.getMonth(), slot.getDate(), slot.getHours());
       const hour = slot.getHours();
-      const queueLength = fakeQueueForHour(hour);
       hours.push({
         dayOfWeek: slot.getDay(),
         dayName: DAY_NAMES[slot.getDay()],
         hour,
         hourLabel: fakeHourLabel(hour),
         hasData: true,
-        projectedQueueLength: queueLength,
-        projectedWaitMinutes: Math.round(((queueLength * 42) / 60) * 10) / 10,
-        capacityLevel: fakeLevel(Math.round(queueLength)),
+        projectedQueueLength: demoHourAverage(location, start).avg,
         samples: 24
       });
     }
     return { basedOn: "made-up demo data", hours };
   }
 
-  function buildFakePeak() {
+  // A "typical week" from the REGULAR schedule; fully closed hours are left
+  // out so they show as blank cells rather than as quiet ones.
+  function buildDemoPeak(location, now) {
+    const monday = mondayOfWeek(now);
     const pattern = [];
     for (let day = 0; day < 7; day++) {
-      const weekend = day === 0 || day === 6;
-      const dayFactor = (weekend ? 0.55 : 1) * (day === 2 || day === 3 ? 1.25 : 1);
-      const startHour = weekend ? 10 : 7;
-      const endHour = weekend ? 19 : 20;
-      for (let hour = startHour; hour <= endHour; hour++) {
-        const avgQueueLength = fakeQueueForHour(hour, dayFactor);
+      const date = new Date(monday);
+      date.setDate(monday.getDate() + ((day + 6) % 7));
+      for (let hour = 0; hour < 24; hour++) {
+        const start = new Date(date.getFullYear(), date.getMonth(), date.getDate(), hour);
+        const { avg, open } = demoHourAverage(location, start, location.hours || []);
+        if (!open) continue;
         pattern.push({
           dayOfWeek: day,
           dayName: DAY_NAMES[day],
           hour,
           hourLabel: fakeHourLabel(hour),
-          avgQueueLength,
-          avgWaitMinutes: Math.round(((avgQueueLength * 42) / 60) * 10) / 10,
-          capacityLevel: fakeLevel(Math.round(avgQueueLength)),
-          samples: weekend ? 9 : 24
+          avgQueueLength: avg,
+          samples: day === 0 || day === 6 ? 9 : 24
         });
       }
     }
     return { pattern };
+  }
+
+  function buildDemoData() {
+    const now = new Date();
+    const out = {};
+    (CFG.locations || []).forEach((loc) => {
+      out[loc.id] = {
+        status: buildDemoStatus(loc, now),
+        snapshots: buildDemoSnapshots(loc, now),
+        projection: buildDemoProjection(loc, now),
+        peak: buildDemoPeak(loc, now)
+      };
+    });
+    return out;
   }
 
   // ---------------------------------------------------------------
@@ -540,17 +666,34 @@
     return block;
   }
 
-  function buildStatusForLocation(location) {
-    if (!location.live) {
+  function buildStatusForLocation(location, now) {
+    if (!location.live && !state.demoMode) {
       return buildStatusBlock({
         off: true,
         statusKey: "unknown",
         word: "No sensor yet",
-        hint: "Live crowd data for this location is on the way."
+        hint: "Live occupancy data for this location is on the way."
       });
     }
 
-    const status = effectiveStatus();
+    const open = openState(location, now);
+    if (!open.open) {
+      return buildStatusBlock({
+        off: true,
+        statusKey: "unknown",
+        word: "Closed",
+        hint: open.text + ".",
+        countText: occupancyPhrase(0, location)
+      });
+    }
+
+    let status;
+    if (state.demoMode) {
+      const d = demoFor(location);
+      status = d ? d.status : null;
+    } else {
+      status = state.status;
+    }
     if (!status) {
       if (!state.demoMode && !state.statusAttempted) return make("div", "skeleton skeleton--status");
       return buildStatusBlock({
@@ -563,14 +706,14 @@
       });
     }
 
-    const key = statusKeyFor(status.capacityLevel, status.queueLength);
+    const key = statusKeyFor(status.queueLength, location);
     const info = statusInfo(key);
     return buildStatusBlock({
       off: false,
       statusKey: key,
       word: info.label,
       hint: info.hint,
-      countText: queuePhrase(status.queueLength)
+      countText: occupancyPhrase(status.queueLength, location)
     });
   }
 
@@ -592,11 +735,6 @@
 
     if (location.description) aside.appendChild(make("p", "venue__desc", location.description));
 
-    if (Array.isArray(location.features) && location.features.length) {
-      const chips = make("div", "chips");
-      location.features.forEach((f) => chips.appendChild(make("span", "chip", f)));
-      aside.appendChild(chips);
-    }
 
     const st = openState(location, now);
     aside.appendChild(make("span", "venue__open" + (st.open ? " venue__open--open" : ""), st.text));
@@ -656,10 +794,12 @@
     const card = make("article", "venue");
     card.setAttribute("aria-label", location.name);
 
+    const inner = make("div", "venue__inner");
+    card.appendChild(inner);
     const main = make("div", "venue__main");
 
     const head = make("div", "venue__head");
-    const title = make("div");
+    const title = make("div", "venue__title");
     title.appendChild(make("h3", "venue__name", location.name));
     if (location.building) {
       const place = make("p", "venue__place");
@@ -671,15 +811,15 @@
     head.appendChild(
       make(
         "span",
-        "live-badge" + (location.live ? " live-badge--on" : ""),
-        location.live ? "Live" : "Soon"
+        "live-badge" + (location.live || state.demoMode ? " live-badge--on" : ""),
+        state.demoMode ? "Demo" : location.live ? "Live" : "Soon"
       )
     );
     main.appendChild(head);
-    main.appendChild(buildStatusForLocation(location));
-    card.appendChild(main);
+    main.appendChild(buildStatusForLocation(location, now));
+    inner.appendChild(main);
 
-    card.appendChild(buildDetails(location, now));
+    inner.appendChild(buildDetails(location, now));
     return card;
   }
 
@@ -732,14 +872,15 @@
       return;
     }
 
+    const live = liveLocation();
     const points = snapshots
       .map((row) => ({
         date: parseServerTimestamp(row.timestamp),
-        count: isNum(row.queueLength) ? row.queueLength : null
+        percent: percentFull(row.queueLength, live)
       }))
-      .filter((p) => p.date && isNum(p.count))
+      .filter((p) => p.date && isNum(p.percent))
       .sort((a, b) => a.date - b.date)
-      .map((p) => ({ label: formatClockTime(p.date), count: p.count }));
+      .map((p) => ({ label: formatClockTime(p.date), percent: p.percent }));
 
     if (points.length === 0) {
       showChartMessage(canvas, message, "No recent readings yet.");
@@ -749,9 +890,7 @@
     canvas.hidden = false;
     message.hidden = true;
     const currentStatus = effectiveStatus();
-    const key = currentStatus
-      ? statusKeyFor(currentStatus.capacityLevel, currentStatus.queueLength)
-      : "unknown";
+    const key = currentStatus ? statusKeyFor(currentStatus.queueLength, live) : "unknown";
     WaitChart.renderTrend(canvas, points, statusInfo(key).line);
   }
 
@@ -778,11 +917,6 @@
       return;
     }
 
-    const maxQueue = hours.reduce(
-      (m, h) => (h.hasData && isNum(h.projectedQueueLength) ? Math.max(m, h.projectedQueueLength) : m),
-      0
-    );
-
     const live = liveLocation();
     const now = new Date();
 
@@ -800,17 +934,19 @@
       if (closed) {
         row.appendChild(make("span", "projection-row__none", "Closed"));
       } else if (hour.hasData) {
-        const key = statusKeyFor(hour.capacityLevel, hour.projectedQueueLength);
+        const key = statusKeyFor(hour.projectedQueueLength, live);
+        const pctFull = percentFull(hour.projectedQueueLength, live);
         const bar = make("div", "projection-row__bar is-" + key);
+        const approx = approxPercentText(pctFull);
+        bar.title = approx === null ? "" : approx + " full";
         const fill = make("div", "projection-row__fill");
-        const pct =
-          maxQueue > 0 && isNum(hour.projectedQueueLength)
-            ? Math.max(6, Math.round((hour.projectedQueueLength / maxQueue) * 100))
-            : 6;
-        fill.style.setProperty("--w", pct + "%");
+        const width = pctFull === null ? 6 : Math.min(100, Math.max(6, pctFull));
+        fill.style.setProperty("--w", width + "%");
         bar.appendChild(fill);
         row.appendChild(bar);
-        row.appendChild(make("span", "badge is-" + key, statusInfo(key).label));
+        row.appendChild(
+          make("span", "badge is-" + key, statusInfo(key).label + (approx === null ? "" : " · " + approx))
+        );
       } else {
         row.appendChild(make("span", "projection-row__none", "Not enough data yet"));
       }
@@ -864,14 +1000,31 @@
     return tile;
   }
 
-  // The status word for a whole day = the status of its most-crowded hour.
-  function dayStatusKey(rows, day) {
+  // True if the regular schedule has the location open for all of that hour.
+  function openWholeHour(location, day, hour) {
+    if (!location) return true;
+    const start = hour * 60;
+    return windowsForDay(location.hours, day).some(
+      (w) => w.openAt <= start && w.closeAt >= start + 60
+    );
+  }
+
+  function dayPeakRow(rows, day) {
     let peak = null;
     rows.forEach((r) => {
       if (r.dayOfWeek !== day) return;
       if (!peak || r.avgQueueLength > peak.avgQueueLength) peak = r;
     });
-    return peak ? statusKeyFor(peak.capacityLevel, peak.avgQueueLength) : "unknown";
+    return peak;
+  }
+
+  function dayMeta(rows, day, avg, live) {
+    const peak = dayPeakRow(rows, day);
+    const peakPct = peak ? percentFull(peak.avgQueueLength, live) : null;
+    const base = aboutOccupancyPhrase(avg, live);
+    return peakPct === null
+      ? base
+      : base + ", peaks " + approxPercentText(peakPct) + " around " + (peak.hourLabel || "");
   }
 
   function renderInsights(rows) {
@@ -896,9 +1049,13 @@
       return;
     }
 
-    const byCrowd = [...rows].sort((a, b) => a.avgQueueLength - b.avgQueueLength);
-    const best = byCrowd[0];
-    const worst = byCrowd[byCrowd.length - 1];
+    const live = liveLocation();
+    const byOccupancy = [...rows].sort((a, b) => a.avgQueueLength - b.avgQueueLength);
+    // Don't recommend an hour the location closes partway through: it's
+    // only "quiet" because people are leaving.
+    const fullHours = byOccupancy.filter((r) => openWholeHour(live, r.dayOfWeek, r.hour));
+    const best = (fullHours.length ? fullHours : byOccupancy)[0];
+    const worst = byOccupancy[byOccupancy.length - 1];
 
     const perDay = averageFieldByDay(rows, "avgQueueLength");
     let quietDay = null;
@@ -913,16 +1070,16 @@
       buildInsight(
         "Best time to go",
         slotLabel(best),
-        statusKeyFor(best.capacityLevel, best.avgQueueLength),
-        aboutQueuePhrase(best.avgQueueLength)
+        statusKeyFor(best.avgQueueLength, live),
+        aboutOccupancyPhrase(best.avgQueueLength, live)
       )
     );
     grid.appendChild(
       buildInsight(
-        "Worst time to go",
+        "Busiest time",
         slotLabel(worst),
-        statusKeyFor(worst.capacityLevel, worst.avgQueueLength),
-        aboutQueuePhrase(worst.avgQueueLength)
+        statusKeyFor(worst.avgQueueLength, live),
+        aboutOccupancyPhrase(worst.avgQueueLength, live)
       )
     );
     if (quietDay !== null) {
@@ -930,8 +1087,8 @@
         buildInsight(
           "Quietest day",
           DAY_NAMES[quietDay],
-          dayStatusKey(rows, quietDay),
-          aboutQueuePhrase(perDay[quietDay])
+          statusKeyFor(perDay[quietDay], live),
+          dayMeta(rows, quietDay, perDay[quietDay], live)
         )
       );
     }
@@ -940,8 +1097,8 @@
         buildInsight(
           "Busiest day",
           DAY_NAMES[busyDay],
-          dayStatusKey(rows, busyDay),
-          aboutQueuePhrase(perDay[busyDay])
+          statusKeyFor(perDay[busyDay], live),
+          dayMeta(rows, busyDay, perDay[busyDay], live)
         )
       );
     }
@@ -987,6 +1144,7 @@
       lookup[r.dayOfWeek * 24 + r.hour] = r;
     });
     const hourCount = maxHour - minHour + 1;
+    const live = liveLocation();
 
     const grid = make("div", "heatmap__grid");
     grid.style.gridTemplateColumns = "40px repeat(" + hourCount + ", minmax(0, 1fr))";
@@ -1016,9 +1174,8 @@
           const bin = maxQueue > 0 ? Math.max(1, Math.ceil((row.avgQueueLength / maxQueue) * 5)) : 1;
           cell.classList.add("heatmap__cell--data", "heatmap__cell--v" + bin);
           cell.dataset.title = slotLabel(row);
-          const key = statusKeyFor(row.capacityLevel, row.avgQueueLength);
-          cell.dataset.body =
-            statusInfo(key).label + " · " + Math.round(row.avgQueueLength) + " people on average";
+          const key = statusKeyFor(row.avgQueueLength, live);
+          cell.dataset.body = statusInfo(key).label + " · " + aboutOccupancyPhrase(row.avgQueueLength, live);
           cell.setAttribute("tabindex", "0");
           cell.setAttribute("aria-label", cell.dataset.title + ": " + cell.dataset.body);
         }
@@ -1028,13 +1185,13 @@
     root.appendChild(grid);
 
     const legend = make("div", "heatmap__legend");
-    legend.appendChild(make("span", null, "Less crowded"));
+    legend.appendChild(make("span", null, "Quieter"));
     for (let i = 1; i <= 5; i++) {
       const sw = make("span", "heatmap__legend-swatch");
       sw.style.background = "var(--ramp-" + i + ")";
       legend.appendChild(sw);
     }
-    legend.appendChild(make("span", null, "More crowded"));
+    legend.appendChild(make("span", null, "Busier"));
     root.appendChild(legend);
   }
 
@@ -1094,9 +1251,8 @@
 
     const today = new Date().getDay();
     const labels = WEEK_ORDER.map((d) => DAY_SHORT[d]);
-    const values = WEEK_ORDER.map((d) =>
-      perDay[d] === null ? null : Math.round(perDay[d] * 10) / 10
-    );
+    const live = liveLocation();
+    const values = WEEK_ORDER.map((d) => (perDay[d] === null ? null : percentFull(perDay[d], live)));
     // Today's bar in gold, the rest in Rollins blue.
     const colors = WEEK_ORDER.map((d) => (d === today ? "#FAB20B" : "#27409B"));
 
@@ -1130,6 +1286,8 @@
       markReachable(false);
     }
     state.statusAttempted = true;
+    // Keep the made-up preview in step with the clock (opening/closing).
+    if (state.demoMode) state.demo = buildDemoData();
     renderVenueCards();
     renderTrendChart();
     updateLastUpdatedLabel();
@@ -1198,12 +1356,7 @@
 
     toggle.addEventListener("click", () => {
       state.demoMode = !state.demoMode;
-      if (state.demoMode) {
-        state.demoStatus = buildFakeStatus();
-        state.demoSnapshots = buildFakeSnapshots();
-        state.demoProjection = buildFakeProjection();
-        state.demoPeak = buildFakePeak();
-      }
+      if (state.demoMode) state.demo = buildDemoData();
       setDemoToggleUi(state.demoMode);
       renderVenueCards();
       renderTrendChart();

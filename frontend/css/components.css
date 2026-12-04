@@ -123,14 +123,15 @@
 
 .venue {
   position: relative;
-  display: grid;
-  grid-template-columns: 1fr;
   background: var(--color-surface);
   border-radius: var(--radius-xl);
   box-shadow: var(--shadow-card);
   min-width: 0;
   overflow: hidden;
   transition: transform var(--motion-base), box-shadow var(--motion-base);
+  /* The card's layout follows the CARD's width, not the window's: in the
+     two-up grid a card can be narrow even on a wide screen. */
+  container-type: inline-size;
 }
 
 .venue:hover {
@@ -138,8 +139,14 @@
   box-shadow: var(--shadow-card-hover);
 }
 
-@media (min-width: 640px) {
-  .venue {
+.venue__inner {
+  display: grid;
+  grid-template-columns: 1fr;
+  height: 100%;
+}
+
+@container (min-width: 560px) {
+  .venue__inner {
     grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
   }
 }
@@ -161,14 +168,14 @@
   min-width: 0;
 }
 
-@media (min-width: 640px) {
+@container (min-width: 560px) {
   .venue__details {
     border-top: 0;
     border-left: 1px solid var(--color-divider);
   }
 }
 
-@media (min-width: 1200px) {
+@container (min-width: 640px) {
   .venue__main,
   .venue__details {
     padding: var(--space-5) var(--space-4);
@@ -179,11 +186,17 @@
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  gap: var(--space-2);
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-2);
+}
+
+.venue__title {
+  min-width: 0;
+  flex: 1 1 10rem;
 }
 
 .venue__name {
-  font-size: clamp(1.5rem, 1.2rem + 0.7vw, 1.85rem);
+  font-size: clamp(1.4rem, 4.6cqi, 1.85rem);
   font-weight: 400;
   letter-spacing: -0.01em;
   color: var(--color-blue-deep);
@@ -244,6 +257,8 @@
   color: var(--s-text, var(--status-unknown-text));
   transition: background var(--motion-base), color var(--motion-base);
   animation: refreshIn var(--motion-base) ease both;
+  min-width: 0;
+  container-type: inline-size;
 }
 
 .venue__eyebrow {
@@ -253,10 +268,13 @@
 .venue__word {
   display: block;
   margin-top: 4px;
-  font-size: clamp(2.6rem, 2rem + 2.2vw, 3.9rem);
+  /* Sized to the status box, not the window: the box is only part of a
+     card, so viewport-based sizing let "Moderate" spill out. ~19% of the
+     box width keeps the longest word ("Moderate") on one line. */
+  font-size: clamp(1.6rem, 19cqi, 3.6rem);
   font-weight: 300;
   letter-spacing: -0.02em;
-  line-height: 1;
+  line-height: 1.05;
 }
 
 .venue__hint {
@@ -468,22 +486,6 @@
   box-shadow: 0 0 0 3px rgba(42, 157, 92, 0.18);
 }
 
-.chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
-.chip {
-  padding: 4px 11px;
-  border-radius: var(--radius-pill);
-  background: var(--status-quiet-bg);
-  color: var(--status-quiet-text);
-  font-size: 0.74rem;
-  font-weight: 500;
-  letter-spacing: 0.02em;
-}
-
 /* ------------------------------------------------------------------ */
 /* Charts                                                              */
 /* ------------------------------------------------------------------ */
@@ -575,8 +577,21 @@
 .insight-grid {
   display: grid;
   gap: var(--space-3);
-  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  /* 1, 2, or 4 across — never a 3 + 1 orphan row. */
+  grid-template-columns: 1fr;
   margin-bottom: var(--space-3);
+}
+
+@media (min-width: 600px) {
+  .insight-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1100px) {
+  .insight-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
 }
 
 .insight {
