@@ -1,9 +1,9 @@
 package kiosk;
 
-import io.javalin.Javalin;
-
-import java.util.Map;
 import java.sql.SQLException;
+import java.util.Map;
+
+import io.javalin.Javalin;
 
 /**
  * Entry point. Starts the web server and defines the routes (URLs).
